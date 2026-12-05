@@ -5,6 +5,7 @@ Fictional-data civic reporting prototype with a FastAPI backend, browser client,
 ## Project map
 
 - `0001_schema.sql` through `0006_recurrence_review.sql` — schema, row-level security, incident confirmation, status updates and intelligence review. Apply in numeric order.
+- `supabase/migrations/20261205144751_department_routing.sql` — adds internal department assignment and routing history; apply after `0006_recurrence_review.sql`.
 - `schemas.py` — Pydantic request and response contracts.
 - `backend/app/main.py` — API, Supabase Auth token validation, database writes, Groq classification and fallback.
 - `web/index.html` — landing page; `web/explore.html` — citizen navigation; `web/submit.html` and `web/track.html` — separate reporting and tracking pages. The tracking page also contains the role-gated admin list and Bengaluru report-density map.
@@ -13,7 +14,7 @@ Fictional-data civic reporting prototype with a FastAPI backend, browser client,
 
 ## Local setup
 
-1. Create a Supabase project and apply `0001_schema.sql` through `0006_recurrence_review.sql` in numeric order. Create a private `report-photos` Storage bucket limited to 5 MB JPEG and PNG files.
+1. Create a Supabase project and apply `0001_schema.sql` through `0006_recurrence_review.sql` in numeric order, then apply `supabase/migrations/20261205144751_department_routing.sql`. Create a private `report-photos` Storage bucket limited to 5 MB JPEG and PNG files.
 2. Copy `.env.example` to `.env`, then fill the Supabase URL, anon key, service role key, and (optionally) a verified Groq model ID and API key. Never put the service role key or Groq key in `web/config.js`.
 3. Install Python packages with `python -m pip install -r requirements.txt`.
 4. Start the API from the project root: `uvicorn backend.app.main:app --reload`.
@@ -31,6 +32,8 @@ OpenAPI is available at `/api/v1/openapi.json` and Swagger UI at `/docs`.
 - `GET /api/v1/complaints/code/{code}` — public sanitized status and timeline. Does not return report text, user identity, or coordinates.
 - `GET /api/v1/admin/complaints` — authenticated admin complaint list (50 rows by default, maximum 100).
 - `POST /api/v1/admin/incidents/confirm` — admin confirms same-category submitted reports as an incident.
+- `GET /api/v1/admin/report-groups` — possible groups of unlinked nearby reports based on category, distance and normalized-text similarity. Suggestions require admin review and cover at most 1,000 reports.
+- `GET /api/v1/admin/departments` and `PATCH /api/v1/admin/incidents/{id}/department` — list fictional internal departments and assign a confirmed incident. Assignments and changes are recorded with the admin actor; they do not deliver reports to any external authority.
 - `PATCH /api/v1/admin/complaints/{id}/status` and `PATCH /api/v1/admin/incidents/{id}/status` — admin status updates with private audit notes and per-report history.
 - `GET /api/v1/admin/dependency-candidates` and `POST /api/v1/admin/dependencies/review` — evidence-backed, staff-reviewed possible links.
 - `GET /api/v1/admin/hypotheses` and `POST /api/v1/admin/hypotheses` — list and generate suggestions from one confirmed link. Optional Groq generation uses rule metadata and evidence IDs; invalid output falls back to deterministic suggestions.
@@ -42,3 +45,5 @@ OpenAPI is available at `/api/v1/openapi.json` and Swagger UI at `/docs`.
 ## Checks and limits
 
 The app is a prototype, not an official government service. Confirmed incidents and status updates require an admin; changes to linked incidents propagate to their reports. Public tracking omits internal notes. Matching scans at most 1,000 reports and incidents. Possible connections, suspected recurrences, and AI output require human verification; a review does not establish a cause. Hypothesis review currently records the decision but not the reviewer or a review history. The graph API returns at most 500 incidents and 1,000 links of each kind, and indicates when it may be truncated. The API includes per-process, per-direct-peer limits of 60 tracking requests and 15 report submissions per minute. These reset on restart, are not shared across workers, and cannot distinguish users behind a proxy; use a trusted shared gateway or distributed limiter for deployment. Photo upload uses a private bucket; voice input depends on browser speech support. The seed-rule tests use separate thresholds and do not validate real-world accuracy. Supabase JS is loaded from a CDN.
+
+Department labels are illustrative prototype queues, not a verified directory of government bodies. Groq classification (when configured) or the fallback proposes the issue type; a deterministic category mapping suggests an internal queue. Similarity grouping is a rule-based suggestion, not an AI-confirmed incident. An admin must confirm each group and assignment, and must create an incident for a single report before assigning it. No department staff account, dispatch, email, or other external integration is implemented.

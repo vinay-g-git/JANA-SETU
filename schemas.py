@@ -53,6 +53,7 @@ class PublicTracking(BaseModel):
     status: Status
     category: Category | None
     timeline: list[TimelineEntry]
+    assigned_department: str | None = None
 
 
 # ---- Admin ----
@@ -75,6 +76,9 @@ class StatusUpdate(BaseModel):
 
 class IncidentConfirm(BaseModel):
     complaint_ids: list[UUID] = Field(min_length=1)
+
+class DepartmentAssignment(BaseModel):
+    department_code: Literal["municipal_drainage", "municipal_roads", "municipal_sanitation", "water_services", "street_lighting", "municipal_review"]
 
 class DependencyEvidence(BaseModel):
     id: UUID

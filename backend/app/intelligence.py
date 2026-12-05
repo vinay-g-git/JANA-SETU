@@ -37,6 +37,26 @@ def duplicate_candidates(report, others):
             result.append({"other_complaint_id": other["id"], "distance_m": round(metres, 1), "similarity": round(score, 1)})
     return sorted(result, key=lambda item: (-item["similarity"], item["distance_m"]))
 
+
+def suggested_report_groups(reports):
+    """Greedy, non-overlapping groups anchored on an actual duplicate match.
+
+    A group is a suggestion, not a confirmed incident. Every member must match
+    its anchor, avoiding long chains of unrelated reports across the city.
+    """
+    groups, used = [], set()
+    for anchor in reports:
+        if anchor["id"] in used:
+            continue
+        available = [item for item in reports if item["id"] not in used and item["id"] != anchor["id"]]
+        matches = duplicate_candidates(anchor, available)[:49]
+        if not matches:
+            continue
+        ids = [anchor["id"], *(item["other_complaint_id"] for item in matches)]
+        groups.append({"category": anchor["category"], "report_ids": ids, "matches": matches})
+        used.update(ids)
+    return groups
+
 def dependency_candidates(reports):
     """Compare reports in separate confirmed incidents; keep actual report IDs as evidence."""
     radius = float(os.getenv("DEPENDENCY_RADIUS_M", "200"))

@@ -188,6 +188,9 @@ $("track-form").addEventListener("submit", async (event) => {
     const title = document.createElement("h3"); title.textContent = statusName(data.status);
     const meta = document.createElement("p"); meta.textContent = `${data.code} · ${data.category ? data.category.replaceAll("_", " ") : "Being classified"}`;
     summary.append(label, title, meta); tracking.append(summary);
+    const routing = document.createElement("p");
+    routing.textContent = data.assigned_department ? `Assigned in JANASETU to ${data.assigned_department}. This prototype has not sent the report to an external authority.` : "Department assignment: awaiting admin review.";
+    summary.append(routing);
     const heading = document.createElement("h4"); heading.textContent = "Your report journey"; tracking.append(heading);
     const list = document.createElement("ol"); list.className = "status-journey";
     const steps = ["submitted", "under_review", "in_progress", "resolved"];
@@ -211,7 +214,7 @@ async function refreshAdmin() {
   if (!accessToken) return;
   const token = accessToken;
   try {
-    const rows = await api("/admin/complaints", {}, true);
+    const [rows, departments] = await Promise.all([api("/admin/complaints", {}, true), api("/admin/departments", {}, true)]);
     if (token !== accessToken) return;
     $("admin-panel").hidden = false;
     if ($("admin-map-panel")) {
@@ -228,6 +231,9 @@ async function refreshAdmin() {
       const title = document.createElement("strong"); title.textContent = `${row.code} · ${row.category || "unclassified"} · ${row.classification_source || "pending"}`;
       const body = document.createElement("p"); body.textContent = row.original_text;
       const meta = document.createElement("small"); meta.textContent = `${statusName(row.status)} · ${new Date(row.created_at).toLocaleString()}`;
+      const departmentInfo = document.createElement("p");
+      const assigned = departments.find(item => item.code === row.incidents?.department_code);
+      departmentInfo.textContent = assigned ? `Assigned internally: ${assigned.name}` : `Suggested department: ${row.suggested_department || "Municipal general review"} · Awaiting admin assignment`;
       const form = document.createElement("form"); form.className = "admin-status-form";
       const label = document.createElement("label"); label.textContent = row.incident_id ? "Update status for all reports in this incident" : "Update status";
       const select = document.createElement("select"); select.setAttribute("aria-label", `Status for ${row.code}`);
@@ -249,13 +255,98 @@ async function refreshAdmin() {
         } catch (error) { message(result, error.message, true); }
         finally { submit.disabled = false; }
       });
-      article.append(selection, title, body, meta, form); list.append(article);
+      article.append(selection, title, body, meta, departmentInfo, form);
+      if (row.incident_id || (row.status === "submitted" && row.category)) {
+        const routeForm = document.createElement("form"); routeForm.className = "admin-status-form";
+        const routeLabel = document.createElement("label"); routeLabel.textContent = row.incident_id ? "Assign incident to an internal department" : "Assign this report to an internal department";
+        const routeSelect = document.createElement("select");
+        const placeholder = document.createElement("option"); placeholder.value = ""; placeholder.textContent = "Choose a department"; routeSelect.append(placeholder);
+        const defaultDepartment = {drainage_sewage:"municipal_drainage", roads:"municipal_roads", sanitation:"municipal_sanitation", water:"water_services", lighting:"street_lighting", other:"municipal_review"}[row.category];
+        for (const department of departments) {
+          const option = document.createElement("option"); option.value = department.code; option.textContent = department.name;
+          option.selected = department.code === (row.incidents?.department_code || defaultDepartment); routeSelect.append(option);
+        }
+        routeSelect.required = true; routeLabel.append(routeSelect);
+        const routeButton = document.createElement("button"); routeButton.type = "submit"; routeButton.textContent = "Assign department";
+        const routeMessage = document.createElement("p"); routeMessage.className = "result"; routeMessage.setAttribute("aria-live", "polite");
+        routeForm.append(routeLabel, routeButton, routeMessage);
+        routeForm.addEventListener("submit", async event => {
+          event.preventDefault(); routeButton.disabled = true; let incidentId = row.incident_id;
+          try {
+            if (!incidentId) {
+              const incident = await api("/admin/incidents/confirm", {method:"POST", body:JSON.stringify({complaint_ids:[row.id]})}, true);
+              incidentId = incident.incident_id;
+            }
+            await api(`/admin/incidents/${encodeURIComponent(incidentId)}/department`, {method:"PATCH", body:JSON.stringify({department_code:routeSelect.value})}, true);
+            await refreshAdmin();
+            message($("admin-result"), "Department assigned inside JANASETU. No external delivery was made.");
+          } catch (error) {
+            if (incidentId && !row.incident_id) { await refreshAdmin(); message($("admin-result"), "Incident created, but the department was not assigned. Please try assigning it below.", true); }
+            else message(routeMessage, error.message, true);
+          }
+          finally { routeButton.disabled = false; }
+        });
+        article.append(routeForm);
+      } else if (!row.incident_id) {
+        const routeHelp = document.createElement("p"); routeHelp.className = "input-hint";
+        routeHelp.textContent = row.category ? "Department assignment is available for new or already grouped reports. This report is not grouped and is no longer in the submitted status." : "A classified category is needed before this report can be assigned.";
+        article.append(routeHelp);
+      }
+      list.append(article);
     }
+    loadDepartmentGroups(token, departments);
   } catch {
     if (token !== accessToken) return;
     $("admin-panel").hidden = true;
     if ($("admin-map-panel")) $("admin-map-panel").hidden = true;
     window.clearDensityMap?.();
+  }
+}
+
+async function loadDepartmentGroups(token, departments) {
+  const panel = $("admin-panel");
+  let section = $("suggested-groups");
+  if (!section) {
+    section = document.createElement("section"); section.id = "suggested-groups"; section.className = "intelligence-panel";
+    panel.insertBefore(section, $("admin-list"));
+  }
+  section.textContent = "Finding possible report groups...";
+  try {
+    const data = await api("/admin/report-groups", {}, true);
+    if (token !== accessToken) return;
+    section.replaceChildren();
+    const heading = document.createElement("h3"); heading.textContent = "Suggested groups"; section.append(heading);
+    const description = document.createElement("p"); description.className = "card-description";
+    description.textContent = "Nearby similar reports are suggestions. Confirm the group before assigning it; this does not send it to an external authority."; section.append(description);
+    if (data.truncated) { const notice = document.createElement("p"); notice.textContent = "Suggestions cover the latest 1,000 ungrouped reports only."; section.append(notice); }
+    if (!data.groups.length) { const empty = document.createElement("p"); empty.textContent = "No similar ungrouped reports found."; section.append(empty); }
+    for (const group of data.groups) {
+      const card = document.createElement("article"); card.className = "dependency-card";
+      const title = document.createElement("strong"); title.textContent = `${group.category.replaceAll("_", " ")} · ${group.reports.length} reports`;
+      const codes = document.createElement("p"); codes.textContent = group.reports.map(report => report.code).join(" · ");
+      const label = document.createElement("label"); label.textContent = "Department for this group";
+      const select = document.createElement("select");
+      for (const department of departments) { const option = document.createElement("option"); option.value = department.code; option.textContent = department.name; option.selected = department.code === group.suggested_department_code; select.append(option); }
+      label.append(select);
+      const action = document.createElement("button"); action.type = "button"; action.textContent = "Confirm group and assign";
+      const result = document.createElement("p"); result.className = "result"; result.setAttribute("aria-live", "polite");
+      action.addEventListener("click", async () => {
+        action.disabled = true; let incidentId;
+        try {
+          const incident = await api("/admin/incidents/confirm", {method:"POST", body:JSON.stringify({complaint_ids:group.report_ids})}, true);
+          incidentId = incident.incident_id;
+          await api(`/admin/incidents/${encodeURIComponent(incidentId)}/department`, {method:"PATCH", body:JSON.stringify({department_code:select.value})}, true);
+          await refreshAdmin();
+          message($("admin-result"), "Group confirmed and assigned inside JANASETU. No external delivery was made.");
+        } catch (error) {
+          if (incidentId) { await refreshAdmin(); message($("admin-result"), "Group created, but assignment failed. Assign a department from its report below.", true); }
+          else message(result, error.message, true);
+        } finally { action.disabled = false; }
+      });
+      card.append(title, codes, label, action, result); section.append(card);
+    }
+  } catch {
+    if (token === accessToken) section.textContent = "Could not load suggested groups. Refresh to try again.";
   }
 }
 $("refresh-admin").addEventListener("click", refreshAdmin);

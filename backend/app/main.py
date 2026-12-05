@@ -20,8 +20,9 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from schemas import Category, ComplaintCreate, ComplaintCreated, PublicTracking, StatusUpdate, IncidentConfirm, DependencyCandidateReview, HypothesisRequest, HypothesisLLMOutput, HypothesisReview, RecurrenceReview
-from .intelligence import duplicate_candidates, dependency_candidates, incident_recurrences, RULES
+from schemas import Category, ComplaintCreate, ComplaintCreated, PublicTracking, StatusUpdate, IncidentConfirm, DepartmentAssignment, DependencyCandidateReview, HypothesisRequest, HypothesisLLMOutput, HypothesisReview, RecurrenceReview
+from .intelligence import duplicate_candidates, dependency_candidates, incident_recurrences, suggested_report_groups, RULES
+from .departments import DEPARTMENTS, department_for_category
 
 load_dotenv()
 
@@ -127,7 +128,7 @@ async def classify(text: str, language: str) -> dict:
             fallback_kind = issue
             break
     category_for = {"waterlogging": "roads", "sewage_overflow": "drainage_sewage", "road_damage": "roads", "water_leakage": "water", "garbage": "sanitation", "blocked_drain": "drainage_sewage", "streetlight_outage": "lighting", "other": "other"}
-    department_for = {"roads": "Roads", "drainage_sewage": "Drainage and sanitation", "water": "Water services", "sanitation": "Sanitation", "lighting": "Street lighting", "other": "Municipal services"}
+    department_for = {category: DEPARTMENTS[department_for_category(category)] for category in category_for.values()}
     fallback_category = category_for[fallback_kind]
     fallback = {"category": fallback_category, "issue_type": fallback_kind, "severity": 2, "suggested_department": department_for[fallback_category], "normalized_text": text if language == "en" else None, "classification_source": "fallback"}
     try:
@@ -143,10 +144,12 @@ async def classify(text: str, language: str) -> dict:
         category = Category(result["category"]).value
         allowed_types = {"waterlogging", "sewage_overflow", "road_damage", "water_leakage", "garbage", "blocked_drain", "streetlight_outage", "other"}
         issue = result["issue_type"] if result["issue_type"] in allowed_types else "other"
+        if issue != "other" and category_for[issue] != category:
+            raise ValueError("Inconsistent category and issue type")
         severity = int(result["severity"])
         if not 1 <= severity <= 5 or not result.get("normalized_text"):
             raise ValueError("Invalid classification")
-        return {"category": category, "issue_type": issue, "severity": severity, "suggested_department": str(result.get("suggested_department", "Municipal services"))[:120], "normalized_text": str(result["normalized_text"])[:2000], "classification_source": "ai"}
+        return {"category": category, "issue_type": issue, "severity": severity, "suggested_department": department_for[category], "normalized_text": str(result["normalized_text"])[:2000], "classification_source": "ai"}
     except Exception:
         # The report is still saved; the persisted source makes the fallback visible to staff.
         return fallback
@@ -208,7 +211,7 @@ async def my_complaints(user: dict = Depends(authenticated_user), limit: int = Q
 
 @app.get("/api/v1/complaints/code/{code}", response_model=PublicTracking)
 async def public_tracking(code: str):
-    rows = await db_request("GET", "complaints", params={"code": f"eq.{code}", "select": "id,code,status,category,created_at", "limit": "1"})
+    rows = await db_request("GET", "complaints", params={"code": f"eq.{code}", "select": "id,code,status,category,created_at,incidents(department_code)", "limit": "1"})
     if not rows:
         raise HTTPException(404, "Tracking code not found")
     item = rows[0]
@@ -216,7 +219,9 @@ async def public_tracking(code: str):
     timeline = [{"status": h["new_status"], "at": h["created_at"], "note": None} for h in history]
     if not timeline:
         timeline = [{"status": item["status"], "at": item["created_at"], "note": None}]
-    return {"code": item["code"], "status": item["status"], "category": item["category"], "timeline": timeline}
+    incident = item.get("incidents") or {}
+    return {"code": item["code"], "status": item["status"], "category": item["category"], "timeline": timeline,
+            "assigned_department": DEPARTMENTS.get(incident.get("department_code"))}
 
 @app.post("/api/v1/complaints/{complaint_id}/photo", status_code=201)
 async def upload_report_photo(complaint_id: UUID, request: Request, user: dict = Depends(authenticated_user)):
@@ -257,13 +262,43 @@ async def upload_report_photo(complaint_id: UUID, request: Request, user: dict =
 
 @app.get("/api/v1/admin/complaints")
 async def admin_complaints(_: dict = Depends(require_admin), limit: int = Query(50, ge=1, le=100), offset: int = Query(0, ge=0)):
-    fields = "id,code,original_text,normalized_text,language,category,issue_type,severity,suggested_department,classification_source,lat,lng,incident_id,status,created_at"
+    fields = "id,code,original_text,normalized_text,language,category,issue_type,severity,suggested_department,classification_source,lat,lng,incident_id,status,created_at,incidents(department_code,department_routed_at)"
     rows = await db_request("GET", "complaints", params={"select": fields, "order": "created_at.desc", "limit": str(limit), "offset": str(offset)})
     # Bounded demo scan; larger installations should use indexed spatial/text queries.
     pool = await db_request("GET", "complaints", params={"select": fields, "order": "created_at.desc", "limit": "1000"})
     for row in rows:
         row["duplicate_candidates"] = duplicate_candidates(row, pool)
     return rows
+
+
+@app.get("/api/v1/admin/departments")
+async def admin_departments(_: dict = Depends(require_admin)):
+    return [{"code": code, "name": name} for code, name in DEPARTMENTS.items()]
+
+
+@app.get("/api/v1/admin/report-groups")
+async def admin_report_groups(_: dict = Depends(require_admin)):
+    rows = await db_request("GET", "complaints", params={"select": "id,code,category,normalized_text,lat,lng,created_at", "incident_id": "is.null", "status": "eq.submitted", "order": "created_at.desc,id.desc", "limit": "1000"})
+    by_id = {row["id"]: row for row in rows}
+    groups = suggested_report_groups(rows)
+    for group in groups:
+        group["reports"] = [{"id": report_id, "code": by_id[report_id]["code"]} for report_id in group["report_ids"]]
+        group["suggested_department_code"] = department_for_category(group["category"])
+    return {"groups": groups, "truncated": len(rows) >= 1000,
+            "disclaimer": "Possible duplicates require admin confirmation. An internal assignment does not send reports to an external authority."}
+
+
+@app.patch("/api/v1/admin/incidents/{incident_id}/department")
+async def admin_assign_department(incident_id: UUID, body: DepartmentAssignment, user: dict = Depends(require_admin)):
+    result = await db_request("POST", "rpc/assign_incident_department", json={"p_incident": str(incident_id), "p_department": body.department_code, "p_actor": user["id"]})
+    if result == "forbidden":
+        raise HTTPException(403, "Admin access required")
+    if result == "not_found":
+        raise HTTPException(404, "Incident not found")
+    if result not in ("updated", "unchanged"):
+        raise HTTPException(503, "Could not assign department")
+    return {"department_code": body.department_code, "department_name": DEPARTMENTS[body.department_code],
+            "changed": result == "updated", "delivery": "internal_only"}
 
 
 @app.get("/api/v1/admin/complaints/{complaint_id}/photo")
