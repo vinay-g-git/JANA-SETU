@@ -1,0 +1,460 @@
+{
+ "reports": [
+  {
+   "id": "r01",
+   "group": "G1",
+   "language": "en",
+   "original_text": "Water is standing on Lakeview Road junction after rain, vehicles cannot pass.",
+   "normalized_text": "Water logging at Lakeview Road junction after rain, vehicles unable to pass.",
+   "category": "roads",
+   "issue_type": "waterlogging",
+   "lat": 12.9716,
+   "lng": 77.5946,
+   "hours_ago": 30,
+   "status": "submitted"
+  },
+  {
+   "id": "r02",
+   "group": "G1",
+   "language": "kn",
+   "original_text": "ಲೇಕ್‌ವ್ಯೂ ರಸ್ತೆ ಜಂಕ್ಷನ್‌ನಲ್ಲಿ ಮಳೆ ನೀರು ನಿಂತಿದೆ, ವಾಹನಗಳು ಹೋಗಲು ಆಗುತ್ತಿಲ್ಲ.",
+   "normalized_text": "Rain water standing at Lakeview Road junction, vehicles cannot pass.",
+   "category": "roads",
+   "issue_type": "waterlogging",
+   "lat": 12.97165,
+   "lng": 77.59465,
+   "hours_ago": 29,
+   "status": "submitted"
+  },
+  {
+   "id": "r03",
+   "group": "G1",
+   "language": "hi",
+   "original_text": "लेकव्यू रोड चौराहे पर बारिश का पानी भरा है, गाड़ियां नहीं निकल पा रही हैं।",
+   "normalized_text": "Rain water has filled Lakeview Road junction, vehicles cannot get through.",
+   "category": "roads",
+   "issue_type": "waterlogging",
+   "lat": 12.97158,
+   "lng": 77.59455,
+   "hours_ago": 28,
+   "status": "submitted"
+  },
+  {
+   "id": "r04",
+   "group": "G2",
+   "language": "en",
+   "original_text": "Sewage is overflowing from a manhole near Lakeview bus stop, bad smell.",
+   "normalized_text": "Sewage overflowing from manhole near Lakeview bus stop, bad smell.",
+   "category": "drainage_sewage",
+   "issue_type": "sewage_overflow",
+   "lat": 12.9724,
+   "lng": 77.595,
+   "hours_ago": 26,
+   "status": "submitted"
+  },
+  {
+   "id": "r05",
+   "group": "G2",
+   "language": "en",
+   "original_text": "Manhole near Lakeview bus stop is overflowing with dirty water and smells.",
+   "normalized_text": "Manhole near Lakeview bus stop overflowing with dirty sewage water, smell.",
+   "category": "drainage_sewage",
+   "issue_type": "sewage_overflow",
+   "lat": 12.97243,
+   "lng": 77.59503,
+   "hours_ago": 25,
+   "status": "submitted"
+  },
+  {
+   "id": "r06",
+   "group": "G3",
+   "language": "en",
+   "original_text": "Large pothole on Temple Street, two-wheelers are skidding.",
+   "normalized_text": "Large pothole on Temple Street causing two-wheelers to skid.",
+   "category": "roads",
+   "issue_type": "road_damage",
+   "lat": 12.98,
+   "lng": 77.6,
+   "hours_ago": 20,
+   "status": "submitted"
+  },
+  {
+   "id": "r07",
+   "group": "G3",
+   "language": "kn",
+   "original_text": "ದೇವಸ್ಥಾನ ರಸ್ತೆಯಲ್ಲಿ ದೊಡ್ಡ ಗುಂಡಿ ಇದೆ, ದ್ವಿಚಕ್ರ ವಾಹನಗಳು ಜಾರುತ್ತಿವೆ.",
+   "normalized_text": "Big pothole on Temple Street, two-wheelers skidding.",
+   "category": "roads",
+   "issue_type": "road_damage",
+   "lat": 12.98003,
+   "lng": 77.60003,
+   "hours_ago": 19.5,
+   "status": "submitted"
+  },
+  {
+   "id": "r08",
+   "group": "G4",
+   "language": "en",
+   "original_text": "Water is leaking from a pipe near Temple Street corner and flowing on the road.",
+   "normalized_text": "Water leaking from pipe near Temple Street corner, flowing onto road.",
+   "category": "water",
+   "issue_type": "water_leakage",
+   "lat": 12.9806,
+   "lng": 77.6003,
+   "hours_ago": 18,
+   "status": "submitted"
+  },
+  {
+   "id": "r09",
+   "group": "G4",
+   "language": "hi",
+   "original_text": "मंदिर रोड के कोने पर पाइप से पानी रिस रहा है और सड़क पर बह रहा है।",
+   "normalized_text": "Water seeping from pipe at Temple Street corner, flowing on the road.",
+   "category": "water",
+   "issue_type": "water_leakage",
+   "lat": 12.98062,
+   "lng": 77.60032,
+   "hours_ago": 17,
+   "status": "submitted"
+  },
+  {
+   "id": "r10",
+   "group": "G5",
+   "language": "en",
+   "original_text": "Garbage piled up near Market Lane, not collected for a week.",
+   "normalized_text": "Garbage piled up near Market Lane, uncollected for a week.",
+   "category": "sanitation",
+   "issue_type": "garbage",
+   "lat": 12.965,
+   "lng": 77.59,
+   "hours_ago": 40,
+   "status": "submitted"
+  },
+  {
+   "id": "r11",
+   "group": "G5",
+   "language": "en",
+   "original_text": "Market Lane has heaps of rubbish and nobody has cleared it in days.",
+   "normalized_text": "Heaps of rubbish on Market Lane, not cleared for days.",
+   "category": "sanitation",
+   "issue_type": "garbage",
+   "lat": 12.96503,
+   "lng": 77.59003,
+   "hours_ago": 39,
+   "status": "submitted"
+  },
+  {
+   "id": "r12",
+   "group": "G6",
+   "language": "en",
+   "original_text": "The drain beside Market Lane is blocked and dirty water is stagnating.",
+   "normalized_text": "Drain beside Market Lane blocked, dirty water stagnating.",
+   "category": "drainage_sewage",
+   "issue_type": "blocked_drain",
+   "lat": 12.9655,
+   "lng": 77.5905,
+   "hours_ago": 36,
+   "status": "submitted"
+  },
+  {
+   "id": "r13",
+   "group": "G6",
+   "language": "kn",
+   "original_text": "ಮಾರ್ಕೆಟ್ ಲೇನ್ ಬಳಿಯ ಚರಂಡಿ ಕಟ್ಟಿಕೊಂಡಿದೆ, ಕೊಳಕು ನೀರು ನಿಂತಿದೆ.",
+   "normalized_text": "Drain near Market Lane is blocked, dirty water stagnating.",
+   "category": "drainage_sewage",
+   "issue_type": "blocked_drain",
+   "lat": 12.96553,
+   "lng": 77.59053,
+   "hours_ago": 35,
+   "status": "submitted"
+  },
+  {
+   "id": "r14",
+   "group": "r14",
+   "language": "en",
+   "original_text": "Streetlight not working near Lakeview Road, very dark at night.",
+   "normalized_text": "Streetlight not working near Lakeview Road, dark at night.",
+   "category": "lighting",
+   "issue_type": "streetlight_outage",
+   "lat": 12.9718,
+   "lng": 77.5948,
+   "hours_ago": 30,
+   "status": "submitted"
+  },
+  {
+   "id": "r15",
+   "group": "r15",
+   "language": "en",
+   "original_text": "Stray dogs gathering near Temple Street and chasing people.",
+   "normalized_text": "Stray dogs gathering near Temple Street chasing pedestrians.",
+   "category": "other",
+   "issue_type": "other",
+   "lat": 12.9802,
+   "lng": 77.6001,
+   "hours_ago": 19,
+   "status": "submitted"
+  },
+  {
+   "id": "r16",
+   "group": "r16",
+   "language": "en",
+   "original_text": "Footpath tiles are broken and uneven near Lakeview Road.",
+   "normalized_text": "Broken uneven footpath tiles near Lakeview Road.",
+   "category": "roads",
+   "issue_type": "road_damage",
+   "lat": 12.9717,
+   "lng": 77.5947,
+   "hours_ago": 27,
+   "status": "submitted"
+  },
+  {
+   "id": "r17",
+   "group": "r17",
+   "language": "en",
+   "original_text": "Water is standing on Lakeview Road junction after rain, vehicles cannot pass.",
+   "normalized_text": "Water logging at Lakeview Road junction after rain, vehicles unable to pass.",
+   "category": "roads",
+   "issue_type": "waterlogging",
+   "lat": 13.01,
+   "lng": 77.63,
+   "hours_ago": 30,
+   "status": "submitted"
+  },
+  {
+   "id": "r18",
+   "group": "r18",
+   "language": "en",
+   "original_text": "Water leaking from pipe near Temple Street, road is wet.",
+   "normalized_text": "Water leaking from pipe near Temple Street, road wet.",
+   "category": "water",
+   "issue_type": "water_leakage",
+   "lat": 12.9801,
+   "lng": 77.6001,
+   "hours_ago": 240,
+   "status": "submitted"
+  },
+  {
+   "id": "r19",
+   "group": "r19",
+   "language": "en",
+   "original_text": "Pipe burst and water leaking on Hill View Road.",
+   "normalized_text": "Pipe burst, water leaking on Hill View Road.",
+   "category": "water",
+   "issue_type": "water_leakage",
+   "lat": 12.986,
+   "lng": 77.605,
+   "hours_ago": 19,
+   "status": "submitted"
+  },
+  {
+   "id": "r20",
+   "group": "r20",
+   "language": "en",
+   "original_text": "Streetlights on Garden Road are off again, the whole stretch is dark.",
+   "normalized_text": "Streetlights off on Garden Road, whole stretch dark.",
+   "category": "lighting",
+   "issue_type": "streetlight_outage",
+   "lat": 12.95002,
+   "lng": 77.57002,
+   "hours_ago": 48,
+   "status": "submitted"
+  },
+  {
+   "id": "r21",
+   "group": "r21",
+   "language": "en",
+   "original_text": "Low water pressure in our colony since morning.",
+   "normalized_text": "Low water pressure in the colony since morning.",
+   "category": "water",
+   "issue_type": "other",
+   "lat": 13.02,
+   "lng": 77.64,
+   "hours_ago": 30,
+   "status": "submitted"
+  },
+  {
+   "id": "r22",
+   "group": "r22",
+   "language": "en",
+   "original_text": "Garbage dumped on the empty plot on Mill Road.",
+   "normalized_text": "Garbage dumped on empty plot on Mill Road.",
+   "category": "sanitation",
+   "issue_type": "garbage",
+   "lat": 12.97502,
+   "lng": 77.58002,
+   "hours_ago": 20,
+   "status": "submitted"
+  },
+  {
+   "id": "r23",
+   "group": "r23",
+   "language": "hi",
+   "original_text": "बगीचे के पास स्ट्रीट लाइट खराब है, रात में अंधेरा रहता है।",
+   "normalized_text": "Streetlight near the park is faulty, dark at night.",
+   "category": "lighting",
+   "issue_type": "streetlight_outage",
+   "lat": 12.94,
+   "lng": 77.62,
+   "hours_ago": 12,
+   "status": "submitted"
+  },
+  {
+   "id": "r24",
+   "group": "r24",
+   "language": "kn",
+   "original_text": "ನಮ್ಮ ಬಡಾವಣೆಯಲ್ಲಿ ನಲ್ಲಿಯಲ್ಲಿ ನೀರು ಬರುತ್ತಿಲ್ಲ.",
+   "normalized_text": "No water coming from taps in our locality.",
+   "category": "water",
+   "issue_type": "other",
+   "lat": 12.93,
+   "lng": 77.55,
+   "hours_ago": 10,
+   "status": "submitted"
+  },
+  {
+   "id": "r25",
+   "group": "r25",
+   "language": "en",
+   "original_text": "Overflowing public dustbin at the bus depot entrance.",
+   "normalized_text": "Overflowing public dustbin at bus depot entrance.",
+   "category": "sanitation",
+   "issue_type": "garbage",
+   "lat": 12.99,
+   "lng": 77.56,
+   "hours_ago": 8,
+   "status": "submitted"
+  },
+  {
+   "id": "h01",
+   "group": "H1",
+   "language": "en",
+   "original_text": "Blocked drain beside Market Lane, water stagnating.",
+   "normalized_text": "Drain beside Market Lane blocked, water stagnating.",
+   "category": "drainage_sewage",
+   "issue_type": "blocked_drain",
+   "lat": 12.9655,
+   "lng": 77.5905,
+   "hours_ago": 720,
+   "status": "resolved"
+  },
+  {
+   "id": "h02",
+   "group": "H2",
+   "language": "en",
+   "original_text": "Streetlights not working on Garden Road.",
+   "normalized_text": "Streetlights not working on Garden Road.",
+   "category": "lighting",
+   "issue_type": "streetlight_outage",
+   "lat": 12.95,
+   "lng": 77.57,
+   "hours_ago": 480,
+   "status": "resolved"
+  },
+  {
+   "id": "h03",
+   "group": "H3",
+   "language": "en",
+   "original_text": "Very low water pressure in Hill colony.",
+   "normalized_text": "Very low water pressure in Hill colony.",
+   "category": "water",
+   "issue_type": "other",
+   "lat": 12.99,
+   "lng": 77.61,
+   "hours_ago": 400,
+   "status": "resolved"
+  },
+  {
+   "id": "h04",
+   "group": "H4",
+   "language": "en",
+   "original_text": "Pothole on Mill Road near the school.",
+   "normalized_text": "Pothole on Mill Road near the school.",
+   "category": "roads",
+   "issue_type": "road_damage",
+   "lat": 12.975,
+   "lng": 77.58,
+   "hours_ago": 600,
+   "status": "resolved"
+  }
+ ],
+ "historical_resolved_hours_ago": {
+  "H1": 480,
+  "H2": 360,
+  "H3": 240,
+  "H4": 500
+ },
+ "ground_truth": {
+  "duplicate_pairs": [
+   [
+    "r01",
+    "r02"
+   ],
+   [
+    "r01",
+    "r03"
+   ],
+   [
+    "r02",
+    "r03"
+   ],
+   [
+    "r04",
+    "r05"
+   ],
+   [
+    "r06",
+    "r07"
+   ],
+   [
+    "r08",
+    "r09"
+   ],
+   [
+    "r10",
+    "r11"
+   ],
+   [
+    "r12",
+    "r13"
+   ]
+  ],
+  "dependency_links": [
+   [
+    "G1",
+    "G2",
+    "R1_ROAD_WATERLOG_SEWAGE"
+   ],
+   [
+    "G3",
+    "G4",
+    "R2_ROAD_WATER_LEAK"
+   ],
+   [
+    "G5",
+    "G6",
+    "R3_GARBAGE_BLOCKED_DRAIN"
+   ]
+  ],
+  "recurrences": [
+   [
+    "G6",
+    "H1"
+   ],
+   [
+    "r20",
+    "H2"
+   ]
+  ],
+  "notes": {
+   "r16": "same category within 100m of G1 but different text: must NOT be a duplicate",
+   "r17": "identical text to r01 but ~5km away: NOT duplicate, NOT dependency",
+   "r18": "compatible with G3 by rule but ~10 days old: NOT dependency (time)",
+   "r19": "compatible with G3 by rule but ~650m away: NOT dependency (distance)",
+   "r14,r15": "nearby, no compatible rule: NOT dependency",
+   "r21": "same category as H3 but ~4km away: NOT recurrence",
+   "r22": "near H4 but different category: NOT recurrence"
+  }
+ },
+ "fictional": true
+}
