@@ -71,3 +71,31 @@ def recurrence_candidates(report, prior_reports):
                            "new_report_at": report["created_at"], "distance_m": round(metres, 1),
                            "similarity": round(score, 1), "wording": "suspected recurrence"})
     return result
+
+def incident_recurrences(reports, incidents):
+    """Return the strongest report-pair evidence per later/previous incident."""
+    by_id = {item["id"]: item for item in incidents}
+    historical = []
+    current = []
+    for report in reports:
+        incident = by_id.get(report.get("incident_id"))
+        if not incident:
+            continue
+        if incident.get("status") == "resolved" and incident.get("resolved_at"):
+            historical.append({**report, "status": "resolved", "resolved_at": incident["resolved_at"]})
+        current.append(report)
+    best = {}
+    for report in current:
+        for prior in historical:
+            if report["incident_id"] == prior["incident_id"]:
+                continue
+            matches = recurrence_candidates(report, [prior])
+            if not matches:
+                continue
+            evidence = {**matches[0], "new_incident_id": report["incident_id"],
+                        "new_report_id": report["id"], "prior_report_id": prior["id"],
+                        "new_report_code": report["code"], "prior_report_code": prior["code"]}
+            key = (evidence["new_incident_id"], evidence["prior_incident_id"])
+            if key not in best or (evidence["similarity"], -evidence["distance_m"]) > (best[key]["similarity"], -best[key]["distance_m"]):
+                best[key] = evidence
+    return list(best.values())

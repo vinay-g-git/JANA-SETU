@@ -1,29 +1,33 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>JANASETU | Civic reports</title>
   <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="config.js"></script>
+  <link rel="stylesheet" href="report-journey.css">
+  <script>const view = new URLSearchParams(location.search).get("view"); if (view === "report" || view === "track") location.replace((view === "track" ? "track.html" : "submit.html") + location.search + location.hash);</script>
 </head>
 <body id="home">
-  <header class="site-header"><a class="brand" href="#home"><span class="brand-mark">j<span>.</span></span> JANASETU <small>2.0</small></a><nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="#report">Report an issue</a><a href="#track">Track a report</a></nav><div class="header-right"><div id="session">Not signed in</div><a class="header-cta" href="#report">Get started <span>↗</span></a></div></header>
+  <header class="site-header"><a class="brand" href="#home"><span class="brand-mark">j<span>.</span></span> JANASETU <small>2.0</small></a><nav aria-label="Main navigation"><a href="#how-it-works">How it works</a><a href="explore.html">Explore reports</a></nav><div class="header-right"><a class="header-cta" href="explore.html">Explore <span>↗</span></a></div></header>
   <main>
     <section class="hero" id="how-it-works">
       <div class="map-art" aria-hidden="true"><div class="river"></div><span class="map-label label-one">YOUR NEIGHBOURHOOD</span><span class="map-label label-two">COMMUNITY PARK</span><span class="map-label label-three">MAIN STREET</span><span class="map-pin pin-one">!</span><span class="map-pin pin-two">✓</span><span class="map-pin pin-three">●</span></div>
-      <div class="hero-copy"><p class="eyebrow"><span class="live-dot"></span> A BETTER NEIGHBOURHOOD STARTS HERE</p><h1>Your city,<br><span>your voice.</span></h1><p class="hero-description">A small report can make a big difference. Share local issues and follow their journey, from your street to the people who can help.</p><div class="hero-actions"><a class="primary-link" href="#report">Report an issue <span>↗</span></a><a class="text-link" href="#track">Track a report <span>→</span></a></div><div class="hero-note"><span class="note-icon">✳</span><p><strong>Made for your community</strong><br>Simple reporting. A clearer way forward.</p></div></div>
-      <div class="phone-wrap"><div class="floating-tag tag-top"><span>✳</span><div><strong>Every voice matters</strong><small>Start with a report</small></div></div><div class="phone"><div class="phone-screen"><div class="phone-status"><strong>9:41</strong><span>● ● ▰</span></div><div class="phone-top"><span class="phone-logo">j<span>.</span></span><span>JANASETU</span><span class="phone-menu">☰</span></div><div class="phone-content"><p class="phone-kicker">YOUR REPORT JOURNEY</p><h2>Better streets<br>start with you<span>.</span></h2><p class="phone-intro">See how a local issue finds its way forward.</p><div class="journey-map"><div class="journey-path"></div><span class="journey-pin">!</span><span class="journey-marker">✓</span><span class="journey-label">YOUR COMMUNITY</span></div><div class="journey-card"><div class="journey-card-head"><span class="step-icon" id="demo-icon">✎</span><span class="step-count" id="demo-count">01 / 03</span></div><h3 id="demo-title">Spot an issue</h3><p id="demo-description">Tell us what happened and where. Your report starts the journey.</p><div class="step-dots" aria-label="Report journey steps"><button type="button" class="step-dot active" aria-label="Show step 1: Spot an issue" aria-pressed="true"></button><button type="button" class="step-dot" aria-label="Show step 2: Submit your report" aria-pressed="false"></button><button type="button" class="step-dot" aria-label="Show step 3: Follow its progress" aria-pressed="false"></button></div></div></div><div class="phone-bottom"><span>⌂<small>Home</small></span><span>＋<small>Report</small></span><span>◉<small>Track</small></span></div></div></div><div class="floating-tag tag-bottom"><span>✓</span><div><strong>Stay in the loop</strong><small>Track with your code</small></div></div></div>
-      <div class="hero-footer"><span>BUILT FOR BETTER COMMUNITIES</span><span>SCROLL TO GET STARTED ↓</span></div>
+      <div class="hero-copy"><p class="eyebrow"><span class="live-dot"></span> A BETTER NEIGHBOURHOOD STARTS HERE</p><h1>Your city,<br><span>your voice.</span></h1><p class="hero-description">A small report can make a big difference. Share local issues and follow their journey, from your street to the people who can help.</p><div class="hero-actions"><a class="primary-link" href="explore.html">Explore reports <span>↗</span></a><a class="text-link" href="#how-it-works">How it works <span>→</span></a></div><div class="hero-note"><span class="note-icon">✳</span><p><strong>Made for your community</strong><br>Simple reporting. A clearer way forward.</p></div></div>
+      <section class="ReportJourney" aria-label="Illustration of a fictional report journey">
+        <p class="rj-kicker">A REPORT'S JOURNEY <span>ILLUSTRATIVE EXAMPLE</span></p>
+        <h2>From your street<br>to a review.</h2>
+        <p class="rj-intro">A photo is the first step. Every report needs a closer look.</p>
+        <div class="rj-stage" aria-hidden="true">
+          <div class="Phone_Frame"><div class="phone-camera"></div><div class="Photo_Card"><img class="photo-pothole" src="assets/journey/pothole.svg" alt=""><img class="photo-garbage" src="assets/journey/garbage.svg" alt=""><div class="Shutter_Flash"></div></div><div class="phone-caption">CAPTURE AN ISSUE <span>&#9679;</span></div></div>
+          <svg class="Journey_Path" viewBox="0 0 500 260" fill="none" aria-hidden="true"><path class="Path_Track" d="M 120 115 C 210 115, 190 185, 265 185 S 330 92, 394 120"/><path class="Path_Line" d="M 120 115 C 210 115, 190 185, 265 185 S 330 92, 394 120" pathLength="1"/><circle class="Teal_Dot" r="7"/><circle class="Dot_Ring" r="13"/></svg>
+          <div class="journey-labels"><span class="label-classified">Classified</span><span class="label-duplicate">Duplicate check</span><span class="label-linked">Linked to nearby reports</span></div>
+          <div class="Admin_Card"><span class="admin-label">ADMIN REVIEW</span><strong>Incoming report</strong><div class="Report_Row"><span class="row-icon">&#10003;</span><span>Example report<small>Verification required</small></span></div><div class="Approval"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16"/><path class="Check_Mark" d="M10 18l5 5 11-11" pathLength="1"/></svg><span><strong>Approved</strong><small>Citizen notified</small></span></div></div>
+        </div>
+        <p class="rj-footnote">Example only &middot; A possible cause requires verification.</p>
+        <p class="rj-sr">Illustrative example: a photo of a pothole or garbage is classified and checked for duplicates and nearby reports before admin review. In this example, the report is approved and the citizen is notified. Possible causes require verification.</p>
+      </section>
+      <div class="hero-footer"><span>BUILT FOR BETTER COMMUNITIES</span><span>FICTIONAL DATA · PROTOTYPE</span></div>
     </section>
-    <section class="workspace" aria-label="Report and track issues"><div class="section-heading"><div><p class="eyebrow">LET'S GET STARTED</p><h2>A little action goes a long way.</h2></div><p>Tell us what needs attention, or check in on a report you've already shared.</p></div>
-    <div class="grid">
-      <article class="card" id="report"><div class="card-heading"><span class="card-icon">✎</span><span>01 / REPORT</span></div><h2>Submit a report</h2><p class="card-description">Sign in to tell us about an issue in your neighbourhood.</p><div id="auth-box"><label>Email for sign-in link<input id="email" type="email" autocomplete="email" placeholder="you@example.com"></label><button id="signin">Send sign-in link ↗</button></div>
-        <form id="report-form" hidden><label>What happened?<textarea id="text" minlength="10" maxlength="2000" required placeholder="Describe the issue and where it is..."></textarea></label><label>Language<select id="language"><option value="en">English</option><option value="kn">ಕನ್ನಡ (Kannada)</option><option value="hi">हिन्दी (Hindi)</option></select></label><div class="coords"><label>Latitude<input id="lat" type="number" step="any" min="-90" max="90" required></label><label>Longitude<input id="lng" type="number" step="any" min="-180" max="180" required></label></div><button type="button" class="secondary" id="locate">Use my location</button><button type="submit">Submit report</button></form>
-        <p id="submit-result" class="result" aria-live="polite"></p>
-      </article>
-      <article class="card" id="track"><div class="card-heading"><span class="card-icon">◎</span><span>02 / FOLLOW UP</span></div><h2>Track a report</h2><p class="card-description">Have a tracking code? See where your report stands.</p><form id="track-form"><label>Tracking code<input id="code" required pattern="JS-[A-Z0-9]{8}" placeholder="JS-XXXXXXXX"></label><button>View status ↗</button></form><div id="tracking" aria-live="polite"></div></article>
-    </div><section id="admin-panel" class="card" hidden><div class="row"><h2>Recent reports</h2><button id="refresh-admin" class="secondary">Refresh</button></div><div id="admin-list"></div></section></section>
+
   </main><footer><a class="brand" href="#home">JANASETU <small>2.0</small></a><span>Prototype · AI suggestions may be wrong and are reviewed by staff.</span></footer>
-  <script src="app.js"></script>
 </body></html>

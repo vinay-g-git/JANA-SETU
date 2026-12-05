@@ -1,7 +1,9 @@
 const cfg = window.JANASETU_CONFIG;
-const supabase = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+const supabaseClient = window.supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 const $ = (id) => document.getElementById(id);
 let accessToken = null;
+let reportListVersion = 0;
+let reportListOffset = 0;
 
 function message(node, text, bad = false) { node.textContent = text; node.classList.toggle("error", bad); }
 async function api(path, options = {}, privateCall = false) {
@@ -13,56 +15,346 @@ async function api(path, options = {}, privateCall = false) {
   return data;
 }
 function setSession(session) {
+  const previousToken = accessToken;
   accessToken = session?.access_token || null;
   $("session").textContent = session?.user?.email || "Not signed in";
   $("auth-box").hidden = Boolean(session);
   $("report-form").hidden = !session;
-  if (session) refreshAdmin().catch(() => {});
+  $("report-intro").textContent = session ? "Tell us about an issue in your neighbourhood." : "Sign in to tell us about an issue in your neighbourhood.";
+  $("my-reports").hidden = !session;
+  if (previousToken !== accessToken) {
+    reportListVersion++;
+    $("my-reports-list").replaceChildren();
+    $("more-my-reports").hidden = true;
+    $("tracking").replaceChildren();
+    $("admin-panel").hidden = true;
+    if ($("admin-map-panel")) $("admin-map-panel").hidden = true;
+    window.clearDensityMap?.();
+  }
+  if (session) {
+    refreshAdmin().catch(() => {});
+    refreshMyReports();
+    if (["report", "track"].includes(new URLSearchParams(location.search).get("view"))) {
+      history.replaceState(null, "", location.pathname);
+    }
+  }
 }
-supabase.auth.getSession().then(({ data }) => setSession(data.session));
-supabase.auth.onAuthStateChange((_event, session) => setSession(session));
+supabaseClient.auth.getSession().then(({ data }) => setSession(data.session));
+supabaseClient.auth.onAuthStateChange((_event, session) => setSession(session));
 
 $("signin").addEventListener("click", async () => {
   try {
-    const { error } = await supabase.auth.signInWithOtp({ email: $("email").value, options: { emailRedirectTo: location.href.split("#")[0] } });
+    const view = document.body.dataset.page === "track" ? "track" : "report";
+    const { error } = await supabaseClient.auth.signInWithOtp({ email: $("email").value, options: { emailRedirectTo: `${location.origin}/?view=${view}` } });
     if (error) throw error;
-    message($("submit-result"), "Check your email for the sign-in link.");
-  } catch (e) { message($("submit-result"), e.message, true); }
+    message($("signin-result"), "Check your email for the sign-in link.");
+  } catch (e) { message($("signin-result"), e.message, true); }
 });
 $("locate").addEventListener("click", () => {
   if (!navigator.geolocation) return message($("submit-result"), "Location is not available in this browser.", true);
   navigator.geolocation.getCurrentPosition(({ coords }) => { $("lat").value = coords.latitude; $("lng").value = coords.longitude; }, () => message($("submit-result"), "Could not get location. Enter coordinates manually.", true), { timeout: 10000 });
 });
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SpeechRecognition) {
+  $("voice").disabled = true;
+  $("voice-status").textContent = "Voice input is unavailable in this browser. You can type your report.";
+} else {
+  const recognition = new SpeechRecognition();
+  let listening = false;
+  let speechError = false;
+  let finalResults = new Map();
+  recognition.continuous = false;
+  recognition.interimResults = false;
+  recognition.onresult = event => {
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      if (event.results[i].isFinal) finalResults.set(i, event.results[i][0].transcript.trim());
+    }
+  };
+  recognition.onerror = event => {
+    speechError = true;
+    $("voice-status").textContent = event.error === "language-not-supported"
+      ? "This browser's speech service does not support the selected language. Please type your report."
+      : "Could not hear you. Check microphone access or type your report.";
+  };
+  recognition.onend = () => {
+    listening = false;
+    $("language").disabled = false;
+    $("voice").textContent = "Speak instead";
+    const transcript = [...finalResults.entries()].sort((a, b) => a[0] - b[0]).map(entry => entry[1]).filter(Boolean).join(" ");
+    if (transcript) {
+      $("text").value = [$("text").value.trim(), transcript].filter(Boolean).join(" ").slice(0, 2000);
+      $("voice-status").textContent = "Finished listening. Review and edit the text before submitting.";
+    } else if (!speechError) {
+      $("voice-status").textContent = "No speech was detected. Please try again.";
+    }
+  };
+  $("voice").addEventListener("click", () => {
+    if (listening) { recognition.stop(); return; }
+    recognition.lang = {en: "en-IN", kn: "kn-IN", hi: "hi-IN"}[$("language").value];
+    finalResults = new Map();
+    speechError = false;
+    try {
+      recognition.start();
+      listening = true;
+      $("language").disabled = true;
+      $("voice").textContent = "Finish listening";
+      $("voice-status").textContent = "Listening... Text will appear when you finish speaking.";
+    }
+    catch { $("voice-status").textContent = "Could not start the microphone. Please try again."; }
+  });
+}
 $("report-form").addEventListener("submit", async (event) => {
   event.preventDefault();
+  const lat = Number($("lat").value), lng = Number($("lng").value);
+  if (lat < 12.75 || lat > 13.20 || lng < 77.40 || lng > 77.85) {
+    return message($("submit-result"), "This pilot accepts locations in the approximate Bengaluru area only. Check the latitude and longitude.", true);
+  }
+  const file = $("photo").files[0];
+  if (file && (!["image/jpeg", "image/png"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+    return message($("submit-result"), "Choose a JPEG or PNG photo no larger than 5 MB.", true);
+  }
+  const button = event.currentTarget.querySelector('[type="submit"]');
+  button.disabled = true; button.textContent = "Submitting...";
   try {
-    const result = await api("/complaints", { method: "POST", body: JSON.stringify({ text: $("text").value, language: $("language").value, lat: Number($("lat").value), lng: Number($("lng").value) }) }, true);
-    message($("submit-result"), `Report received. Save this tracking code: ${result.code}. Classification: ${result.classification_source}.`);
+    const result = await api("/complaints", { method: "POST", body: JSON.stringify({ text: $("text").value, language: $("language").value, lat, lng }) }, true);
     $("code").value = result.code;
     $("report-form").reset();
+    message($("submit-result"), `Report received. Find it under My reports. Tracking code: ${result.code}.`);
+    if (file) {
+      try {
+        const response = await fetch(`${cfg.apiBase}/complaints/${encodeURIComponent(result.id)}/photo`, {method: "POST", headers: {"Content-Type": file.type, Authorization: `Bearer ${accessToken}`}, body: file});
+        if (!response.ok) throw new Error("Photo upload failed");
+        message($("submit-result"), `Report and photo received. Find it under My reports. Tracking code: ${result.code}.`);
+      } catch { message($("submit-result"), `Report saved under My reports. Tracking code: ${result.code}. The photo could not be uploaded.`, true); }
+    }
+    refreshMyReports();
   } catch (e) { message($("submit-result"), e.message, true); }
+  finally { button.disabled = false; button.textContent = "Submit report"; }
 });
+const statusLabels = {submitted:"Report received", under_review:"Under review", in_progress:"Action in progress", resolved:"Resolved", rejected:"Report rejected"};
+function statusName(status) { return statusLabels[status] || status.replaceAll("_", " "); }
+async function refreshMyReports(append = false) {
+  if (!accessToken) return;
+  const token = accessToken;
+  const version = ++reportListVersion;
+  const offset = append ? reportListOffset : 0;
+  const container = $("my-reports-list");
+  const more = $("more-my-reports");
+  if (!append) { container.textContent = "Loading your reports..."; more.hidden = true; }
+  more.disabled = true;
+  try {
+    const data = await api(`/complaints/mine?limit=20&offset=${offset}`, {}, true);
+    if (version !== reportListVersion || token !== accessToken) return;
+    if (!append) container.replaceChildren();
+    if (!append && data.reports.length === 0) container.textContent = "You have not submitted any reports yet.";
+    for (const report of data.reports) {
+      const button = document.createElement("button");
+      button.type = "button"; button.className = "my-report-item";
+      const description = document.createElement("strong"); description.textContent = report.original_text;
+      const details = document.createElement("span");
+      const date = new Date(report.created_at);
+      details.textContent = `${statusName(report.status)} · ${Number.isNaN(date.getTime()) ? "Date unavailable" : date.toLocaleDateString()}`;
+      button.append(description, details);
+      button.addEventListener("click", () => {
+        $("code").value = report.code;
+        $("track-form").requestSubmit();
+      });
+      container.append(button);
+    }
+    reportListOffset = offset + data.reports.length;
+    more.hidden = !data.has_more;
+  } catch (error) {
+    if (version !== reportListVersion || token !== accessToken) return;
+    if (!append) container.textContent = "Could not load your reports. Use Refresh to try again.";
+    else {
+      const notice = document.createElement("p");
+      notice.className = "error"; notice.textContent = "Could not load more reports. Please try again.";
+      container.append(notice);
+    }
+  } finally {
+    if (version === reportListVersion) more.disabled = false;
+  }
+}
+$("refresh-my-reports").addEventListener("click", () => refreshMyReports());
+$("more-my-reports").addEventListener("click", () => refreshMyReports(true));
+$("code").addEventListener("input", event => { event.target.value = event.target.value.toUpperCase(); });
 $("track-form").addEventListener("submit", async (event) => {
   event.preventDefault(); $("tracking").replaceChildren();
   try {
     const data = await api(`/complaints/code/${encodeURIComponent($("code").value.trim().toUpperCase())}`);
-    const h = document.createElement("h3"); h.textContent = `Status: ${data.status.replaceAll("_", " ")}`; $("tracking").append(h);
-    const p = document.createElement("p"); p.textContent = `Category: ${data.category || "Being classified"}`; $("tracking").append(p);
-    const list = document.createElement("ol");
-    for (const item of data.timeline) { const li = document.createElement("li"); li.textContent = `${item.status.replaceAll("_", " ")} · ${new Date(item.at).toLocaleString()}`; list.append(li); }
-    $("tracking").append(list);
+    const tracking = $("tracking");
+    const summary = document.createElement("div"); summary.className = "tracking-summary";
+    const label = document.createElement("span"); label.className = "tracking-label"; label.textContent = "CURRENT STATUS";
+    const title = document.createElement("h3"); title.textContent = statusName(data.status);
+    const meta = document.createElement("p"); meta.textContent = `${data.code} · ${data.category ? data.category.replaceAll("_", " ") : "Being classified"}`;
+    summary.append(label, title, meta); tracking.append(summary);
+    const heading = document.createElement("h4"); heading.textContent = "Your report journey"; tracking.append(heading);
+    const list = document.createElement("ol"); list.className = "status-journey";
+    const steps = ["submitted", "under_review", "in_progress", "resolved"];
+    if (data.status === "rejected") steps.push("rejected");
+    for (const [index, status] of steps.entries()) {
+      const event = [...data.timeline].reverse().find(entry => entry.status === status);
+      const current = data.status === status;
+      const li = document.createElement("li");
+      li.className = current && status === "rejected" ? "rejected" : current ? "current" : event ? "complete" : "pending";
+      const dot = document.createElement("span"); dot.className = "status-dot"; dot.textContent = event ? "✓" : String(index + 1); dot.setAttribute("aria-hidden", "true");
+      const detail = document.createElement("div"); const name = document.createElement("strong"); name.textContent = statusName(status);
+      const note = document.createElement("small");
+      if (event) { const date = new Date(event.at); note.textContent = Number.isNaN(date.getTime()) ? "Update recorded" : date.toLocaleString(); }
+      else note.textContent = current ? "Current status" : "Waiting for an update";
+      detail.append(name, note); li.append(dot, detail); list.append(li);
+    }
+    tracking.append(list);
   } catch (e) { message($("tracking"), e.message, true); }
 });
 async function refreshAdmin() {
   if (!accessToken) return;
+  const token = accessToken;
   try {
     const rows = await api("/admin/complaints", {}, true);
+    if (token !== accessToken) return;
     $("admin-panel").hidden = false;
+    if ($("admin-map-panel")) {
+      $("admin-map-panel").hidden = false;
+      window.loadDensityMap?.(token, () => token === accessToken);
+    }
     const list = $("admin-list"); list.replaceChildren();
-    for (const row of rows) { const article = document.createElement("article"); article.className = "admin-item"; const title = document.createElement("strong"); title.textContent = `${row.code} · ${row.category || "unclassified"} · ${row.classification_source || "pending"}`; const body = document.createElement("p"); body.textContent = row.original_text; const meta = document.createElement("small"); meta.textContent = `${row.status} · ${new Date(row.created_at).toLocaleString()}`; article.append(title, body, meta); list.append(article); }
-  } catch { $("admin-panel").hidden = true; }
+    if (!rows.length) list.textContent = "No reports yet.";
+    for (const row of rows) {
+      const article = document.createElement("article"); article.className = "admin-item";
+      const selection = document.createElement("label"); selection.textContent = row.incident_id ? "Linked to an incident" : "Select for incident";
+      const check = document.createElement("input"); check.type = "checkbox"; check.value = row.id; check.className = "incident-selection"; check.disabled = Boolean(row.incident_id) || row.status !== "submitted";
+      selection.prepend(check);
+      const title = document.createElement("strong"); title.textContent = `${row.code} · ${row.category || "unclassified"} · ${row.classification_source || "pending"}`;
+      const body = document.createElement("p"); body.textContent = row.original_text;
+      const meta = document.createElement("small"); meta.textContent = `${statusName(row.status)} · ${new Date(row.created_at).toLocaleString()}`;
+      const form = document.createElement("form"); form.className = "admin-status-form";
+      const label = document.createElement("label"); label.textContent = row.incident_id ? "Update status for all reports in this incident" : "Update status";
+      const select = document.createElement("select"); select.setAttribute("aria-label", `Status for ${row.code}`);
+      for (const status of ["submitted", "under_review", "in_progress", "resolved", "rejected"]) {
+        const option = document.createElement("option"); option.value = status; option.textContent = statusName(status); option.selected = status === row.status; select.append(option);
+      }
+      label.append(select);
+      const noteLabel = document.createElement("label"); noteLabel.textContent = "Internal note (optional)";
+      const note = document.createElement("input"); note.maxLength = 500; note.placeholder = "Visible to staff only"; noteLabel.append(note);
+      const submit = document.createElement("button"); submit.type = "submit"; submit.textContent = "Save status";
+      const result = document.createElement("p"); result.className = "result"; result.setAttribute("aria-live", "polite");
+      form.append(label, noteLabel, submit, result);
+      form.addEventListener("submit", async event => {
+        event.preventDefault(); submit.disabled = true;
+        try {
+          const path = row.incident_id ? `/admin/incidents/${encodeURIComponent(row.incident_id)}/status` : `/admin/complaints/${encodeURIComponent(row.id)}/status`;
+          await api(path, {method:"PATCH", body:JSON.stringify({new_status:select.value, note:note.value.trim() || null})}, true);
+          await refreshAdmin();
+        } catch (error) { message(result, error.message, true); }
+        finally { submit.disabled = false; }
+      });
+      article.append(selection, title, body, meta, form); list.append(article);
+    }
+  } catch {
+    if (token !== accessToken) return;
+    $("admin-panel").hidden = true;
+    if ($("admin-map-panel")) $("admin-map-panel").hidden = true;
+    window.clearDensityMap?.();
+  }
 }
 $("refresh-admin").addEventListener("click", refreshAdmin);
+$("confirm-incident").addEventListener("click", async () => {
+  const ids = [...document.querySelectorAll(".incident-selection:checked")].map(input => input.value);
+  if (!ids.length) return message($("admin-result"), "Select at least one report.", true);
+  const button = $("confirm-incident"); button.disabled = true;
+  try {
+    await api("/admin/incidents/confirm", {method:"POST", body:JSON.stringify({complaint_ids:ids})}, true);
+    await refreshAdmin();
+    message($("admin-result"), "Incident confirmed.");
+  } catch (error) { message($("admin-result"), error.message, true); }
+  finally { button.disabled = false; }
+});
+
+async function loadIntelligence() {
+  const list = $("dependency-list"); list.textContent = "Loading connections...";
+  try {
+    const [data, hypotheses] = await Promise.all([api("/admin/dependency-candidates", {}, true), api("/admin/hypotheses", {}, true)]);
+    list.replaceChildren();
+    if (!data.candidates.length) list.textContent = "No candidates yet. Confirm incidents to find possible connections.";
+    for (const candidate of data.candidates) {
+      const card = document.createElement("article"); card.className = "dependency-card";
+      const graph = document.createElement("div"); graph.className = "dependency-graph";
+      for (const [index, code] of candidate.evidence_codes.entries()) {
+        if (index) { const line = document.createElement("span"); line.className = "dependency-line"; line.textContent = "possible link"; graph.append(line); }
+        const node = document.createElement("strong"); node.textContent = code; graph.append(node);
+      }
+      const heading = document.createElement("h3"); heading.textContent = candidate.possible_cause;
+      const evidence = document.createElement("p"); evidence.textContent = `${candidate.distance_m} m apart · ${candidate.time_delta_hours} hours apart · ${candidate.rule_id}`;
+      const state = document.createElement("p"); state.textContent = `Review: ${candidate.review?.review_state || "pending"} · Verification required`;
+      const result = document.createElement("p"); result.className = "result"; result.setAttribute("aria-live", "polite");
+      const review = document.createElement("button"); review.type = "button"; review.textContent = "Confirm link";
+      const reject = document.createElement("button"); reject.type = "button"; reject.className = "secondary"; reject.textContent = "Reject";
+      const act = async review_state => {
+        review.disabled = true; reject.disabled = true;
+        try {
+          await api("/admin/dependencies/review", {method:"POST", body:JSON.stringify({incident_a:candidate.incident_a, incident_b:candidate.incident_b, rule_id:candidate.rule_id, review_state})}, true);
+          await loadIntelligence();
+        } catch (error) { message(result, error.message, true); }
+        finally { review.disabled = false; reject.disabled = false; }
+      };
+      review.addEventListener("click", () => act("confirmed")); reject.addEventListener("click", () => act("rejected"));
+      card.append(graph, heading, evidence, state, review, reject);
+      if (candidate.review?.review_state === "confirmed") {
+        const hypothesis = document.createElement("button"); hypothesis.type = "button"; hypothesis.className = "secondary"; hypothesis.textContent = "Suggest hypothesis";
+        hypothesis.addEventListener("click", async () => {
+          hypothesis.disabled = true;
+          try { await api("/admin/hypotheses", {method:"POST",body:JSON.stringify({dependency_link_ids:[candidate.review.id]})}, true); await loadIntelligence(); }
+          catch (error) { message(result, error.message, true); hypothesis.disabled = false; }
+        });
+        card.append(hypothesis);
+      }
+      card.append(result); list.append(card);
+    }
+    const output = $("hypothesis-list"); output.replaceChildren();
+    if (!hypotheses.length) output.textContent = "No hypotheses yet.";
+    for (const item of hypotheses) {
+      const card = document.createElement("article"); card.className = "dependency-card";
+      const heading = document.createElement("strong"); heading.textContent = item.possible_cause;
+      const detail = document.createElement("p"); detail.textContent = "Rule-based suggestion · Verification required";
+      const alternatives = document.createElement("ul");
+      for (const alternative of item.alternatives) { const entry = document.createElement("li"); entry.textContent = alternative; alternatives.append(entry); }
+      card.append(heading, detail, alternatives); output.append(card);
+    }
+  } catch (error) { message(list, error.message, true); }
+}
+$("load-dependencies").addEventListener("click", loadIntelligence);
+
+async function loadRecurrences() {
+  const list = $("recurrence-list"); list.textContent = "Checking reports...";
+  try {
+    const data = await api("/admin/recurrences", {}, true);
+    list.replaceChildren();
+    if (!data.candidates.length) list.textContent = "No suspected recurrences found.";
+    for (const candidate of data.candidates) {
+      const card = document.createElement("article"); card.className = "dependency-card";
+      const heading = document.createElement("strong"); heading.textContent = "Suspected recurrence";
+      const codes = document.createElement("p"); codes.textContent = `Previous report: ${candidate.prior_report_code} · New report: ${candidate.new_report_code}`;
+      const details = document.createElement("p"); details.textContent = `Previous resolution: ${new Date(candidate.prior_resolved_at).toLocaleString()} · New report: ${new Date(candidate.new_report_at).toLocaleString()}`;
+      const evidence = document.createElement("p"); evidence.textContent = `${candidate.distance_m} m apart · ${candidate.similarity}% text similarity · Review: ${candidate.review?.review_state || "pending"}`;
+      const result = document.createElement("p"); result.className = "result"; result.setAttribute("aria-live", "polite");
+      const confirm = document.createElement("button"); confirm.type = "button"; confirm.textContent = "Confirm for follow-up";
+      const reject = document.createElement("button"); reject.type = "button"; reject.className = "secondary"; reject.textContent = "Reject";
+      const review = async review_state => {
+        confirm.disabled = true; reject.disabled = true;
+        try {
+          await api("/admin/recurrences/review", {method:"POST", body:JSON.stringify({new_incident_id:candidate.new_incident_id, prior_incident_id:candidate.prior_incident_id, review_state})}, true);
+          await loadRecurrences();
+        } catch (error) { message(result, error.message, true); }
+        finally { confirm.disabled = false; reject.disabled = false; }
+      };
+      confirm.addEventListener("click", () => review("confirmed"));
+      reject.addEventListener("click", () => review("rejected"));
+      card.append(heading, codes, details, evidence, confirm, reject, result); list.append(card);
+    }
+  } catch (error) { message(list, error.message, true); }
+}
+$("load-recurrences").addEventListener("click", loadRecurrences);
 
 // A small, explicitly illustrative preview of the citizen reporting journey.
 const journeySteps = [

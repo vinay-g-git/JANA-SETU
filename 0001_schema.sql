@@ -1,4 +1,4 @@
--- JANASETU 2.0 schema (design draft, untested against a live project)
+-- JANASETU 2.0 initial schema
 create extension if not exists pgcrypto;
 
 create type user_role as enum ('citizen','admin');
@@ -15,11 +15,12 @@ create table profiles (
 );
 
 -- New Auth users receive citizen access automatically. Admin role changes are manual.
-create function create_citizen_profile() returns trigger language plpgsql security definer set search_path = public as $$
+create function create_citizen_profile() returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   insert into profiles (id, role) values (new.id, 'citizen') on conflict (id) do nothing;
   return new;
 end $$;
+revoke execute on function create_citizen_profile() from public, anon, authenticated;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute procedure create_citizen_profile();
 
@@ -109,9 +110,15 @@ create table recurrence_links (
 
 -- P1 (add later): confirmations(incident_id, user_id, primary key (incident_id, user_id))
 
-create function is_admin() returns boolean language sql stable security definer as $$
-  select exists (select 1 from profiles where id = auth.uid() and role = 'admin');
+create schema if not exists private;
+revoke all on schema private from public;
+grant usage on schema private to authenticated;
+
+create function private.is_admin() returns boolean language sql stable security definer set search_path = public, pg_temp as $$
+  select exists (select 1 from public.profiles where id = auth.uid() and role = 'admin');
 $$;
+revoke all on function private.is_admin() from public, anon;
+grant execute on function private.is_admin() to authenticated;
 
 alter table profiles enable row level security;
 alter table complaints enable row level security;
@@ -121,18 +128,18 @@ alter table dependency_links enable row level security;
 alter table hypotheses enable row level security;
 alter table recurrence_links enable row level security;
 
-create policy own_profile on profiles for select using (id = auth.uid() or is_admin());
-create policy own_complaints on complaints for select using (user_id = auth.uid() or is_admin());
-create policy admin_incidents on incidents for select using (is_admin());
-create policy own_history on status_history for select using (
-  is_admin() or exists (select 1 from complaints c where c.id = complaint_id and c.user_id = auth.uid()));
-create policy admin_deps on dependency_links for select using (is_admin());
-create policy admin_hyp on hypotheses for select using (is_admin());
-create policy admin_rec on recurrence_links for select using (is_admin());
+create policy own_profile on profiles for select to authenticated using (id = auth.uid() or private.is_admin());
+create policy own_complaints on complaints for select to authenticated using (user_id = auth.uid() or private.is_admin());
+create policy admin_incidents on incidents for select to authenticated using (private.is_admin());
+create policy own_history on status_history for select to authenticated using (
+  private.is_admin() or exists (select 1 from complaints c where c.id = complaint_id and c.user_id = auth.uid()));
+create policy admin_deps on dependency_links for select to authenticated using (private.is_admin());
+create policy admin_hyp on hypotheses for select to authenticated using (private.is_admin());
+create policy admin_rec on recurrence_links for select to authenticated using (private.is_admin());
 -- Writes go through the backend (service role) only. Public tracking is served by the backend.
 
 create function set_incident_status(p_incident uuid, p_status complaint_status, p_actor uuid, p_note text)
-returns void language plpgsql security definer as $$
+returns void language plpgsql security definer set search_path = public, pg_temp as $$
 begin
   update incidents set status = p_status,
     resolved_at = case when p_status = 'resolved' then now() else null end
@@ -144,3 +151,7 @@ begin
   update complaints set status = p_status where incident_id = p_incident;
 end $$;
 revoke execute on function set_incident_status from public, anon, authenticated;
+
+-- Explicit grants for Data API access; RLS still governs authenticated reads.
+grant select, insert, update, delete on public.profiles, public.incidents, public.complaints, public.status_history, public.dependency_links, public.hypotheses, public.recurrence_links to service_role;
+grant select on public.profiles, public.incidents, public.complaints, public.status_history, public.dependency_links, public.hypotheses, public.recurrence_links to authenticated;

@@ -28,8 +28,9 @@ class ReviewState(str, Enum):
 class ComplaintCreate(BaseModel):
     text: str = Field(min_length=10, max_length=2000)
     language: Literal["en", "kn", "hi"]
-    lat: float = Field(ge=-90, le=90)
-    lng: float = Field(ge=-180, le=180)
+    # Approximate Bengaluru pilot bounds; these do not represent an official boundary.
+    lat: float = Field(ge=12.75, le=13.20)
+    lng: float = Field(ge=77.40, le=77.85)
     # No role, user_id or category from client: the server decides.
 
 class ComplaintCreated(BaseModel):
@@ -86,15 +87,23 @@ class DependencyEvidence(BaseModel):
 class DependencyReview(BaseModel):
     review_state: Literal["confirmed", "rejected"]
 
+class DependencyCandidateReview(DependencyReview):
+    incident_a: UUID
+    incident_b: UUID
+    rule_id: Literal["R1_ROAD_WATERLOG_SEWAGE", "R2_ROAD_WATER_LEAK", "R3_GARBAGE_BLOCKED_DRAIN"]
+
 class HypothesisRequest(BaseModel):
     dependency_link_ids: list[UUID] = Field(min_length=1)
 
+class HypothesisReview(BaseModel):
+    review_state: Literal["confirmed", "rejected"]
+
 class HypothesisLLMOutput(BaseModel):
     """What Groq must return. Any cited ID not in the submitted evidence => reject."""
-    possible_cause: str = Field(max_length=300)
+    possible_cause: str = Field(min_length=1, max_length=300)
     alternatives: list[str] = Field(min_length=1, max_length=4)
-    suggested_departments: list[str] = Field(min_length=1)
-    cited_report_ids: list[UUID]
+    suggested_departments: list[str] = Field(min_length=1, max_length=8)
+    cited_report_ids: list[UUID] = Field(min_length=1, max_length=20)
     verification_required: Literal[True]
 
 class Hypothesis(BaseModel):
@@ -109,6 +118,11 @@ class RecurrenceView(BaseModel):
     distance_m: float; similarity: float
     wording: Literal["suspected recurrence"] = "suspected recurrence"
     review_state: ReviewState
+
+class RecurrenceReview(BaseModel):
+    new_incident_id: UUID
+    prior_incident_id: UUID
+    review_state: Literal["confirmed", "rejected"]
 
 class ApiError(BaseModel):
     error: str
