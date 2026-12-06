@@ -209,6 +209,46 @@ async def my_complaints(user: dict = Depends(authenticated_user), limit: int = Q
     return {"reports": rows[:limit], "has_more": len(rows) > limit}
 
 
+@app.get("/api/v1/notifications")
+async def list_notifications(user: dict = Depends(authenticated_user), limit: int = Query(30, ge=1, le=50), offset: int = Query(0, ge=0)):
+    # Service-role requests bypass RLS: enforce ownership in the inner join.
+    rows = await db_request("GET", "status_history", params={
+        "select": "id,new_status,created_at,complaints!inner(code,user_id)",
+        "complaints.user_id": f"eq.{user['id']}", "old_status": "not.is.null",
+        "order": "created_at.desc,id.desc", "limit": str(limit + 1), "offset": str(offset),
+    })
+    page = rows[:limit]
+    receipts = []
+    if page:
+        event_ids = ",".join(str(UUID(row["id"])) for row in page)
+        receipts = await db_request("GET", "notification_reads", params={
+            "user_id": f"eq.{user['id']}", "status_history_id": f"in.({event_ids})",
+            "select": "status_history_id", "limit": str(limit),
+        })
+    read_ids = {row["status_history_id"] for row in receipts}
+    notifications = [{"id": row["id"], "code": row["complaints"]["code"],
+                      "status": row["new_status"], "at": row["created_at"], "read": row["id"] in read_ids}
+                     for row in page]
+    # Check all owned updates, not just the current page, for the header indicator.
+    unread = await db_request("GET", "status_history", params={
+        "select": "id,complaints!inner(user_id),notification_reads()",
+        "complaints.user_id": f"eq.{user['id']}", "old_status": "not.is.null",
+        "notification_reads.user_id": f"eq.{user['id']}", "notification_reads": "is.null", "limit": "1",
+    })
+    return JSONResponse({"notifications": notifications, "has_more": len(rows) > limit,
+                         "has_unread": bool(unread)}, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/v1/notifications/{notification_id}/read")
+async def read_notification(notification_id: UUID, user: dict = Depends(authenticated_user)):
+    result = await db_request("POST", "rpc/mark_notification_read", json={"p_user": user["id"], "p_history": str(notification_id)})
+    if result == "not_found":
+        raise HTTPException(404, "Notification not found")
+    if result != "read":
+        raise HTTPException(503, "Could not mark notification as read")
+    return {"read": True}
+
+
 @app.get("/api/v1/complaints/code/{code}", response_model=PublicTracking)
 async def public_tracking(code: str):
     rows = await db_request("GET", "complaints", params={"code": f"eq.{code}", "select": "id,code,status,category,created_at,incidents(department_code)", "limit": "1"})

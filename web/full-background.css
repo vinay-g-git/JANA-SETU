@@ -1,0 +1,17 @@
+/* One continuous Vidhana Soudha backdrop across the interior pages. */
+body[data-page],body.explore-background{min-height:100vh;background:linear-gradient(rgba(8,24,19,.76),rgba(8,24,19,.8)),url('assets/home/vidhana-soudha-aerial.png') center center/cover fixed no-repeat}
+body[data-page] .site-header,body.explore-background .explore-header{background:rgba(8,24,19,.38);border-bottom:1px solid rgba(255,255,255,.16);color:#fff}
+body[data-page] .section-heading{background:transparent;min-height:190px;padding:12px 0 24px}
+body[data-page] .section-heading:before,body[data-page] .section-heading:after{display:none}
+body[data-page] footer{background:rgba(8,24,19,.55);color:#e5eee1;border-top-color:rgba(255,255,255,.2)}
+body[data-page] footer .brand{color:#fff}
+body.explore-background{color:#fff}
+body.explore-background .explore-brand small{color:#d5e1d3}
+body.explore-background .logo{border:1px solid #ffffff80;background:transparent}
+body.explore-background .header-action{border:1px solid #ffffff80;background:transparent}
+body.explore-background .explore-intro{padding:0;background:transparent;overflow:visible}
+body.explore-background .explore-intro:before,body.explore-background .explore-intro:after{display:none}
+body.explore-background .explore-intro .intro-grid{margin-bottom:0}
+body.explore-background .prototype-note{color:#edf5e9}
+body.explore-background footer{background:rgba(8,24,19,.55);border-top-color:rgba(255,255,255,.2);color:#e5eee1}
+@media(max-width:650px){body[data-page] .section-heading{min-height:170px;padding:8px 0 20px}body.explore-background .explore-intro{padding:0}}

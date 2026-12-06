@@ -1,0 +1,5 @@
+/* Each layer is a distinct illustrative camera angle, revealed by scrolling. */
+.film-image--front{background-image:url('assets/home/vidhana-soudha-aerial.png');transform:scale(var(--front-scale,1))}
+.film-image--left{background-image:url('assets/home/vidhana-soudha-left.png');transform:scale(var(--left-scale,1));opacity:var(--left-opacity,0)}
+.film-image--right{background-image:url('assets/home/vidhana-soudha-right.png');transform:scale(var(--right-scale,1));opacity:var(--right-opacity,0)}
+@media(prefers-reduced-motion:reduce){.film-image--front{transform:none}.film-image--left,.film-image--right{display:none}}

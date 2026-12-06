@@ -1,0 +1,12 @@
+const assert = require('node:assert/strict');
+const { readConfig } = require('./scripts/build_frontend.cjs');
+const valid = { PUBLIC_SUPABASE_URL: 'https://example.supabase.co', PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_example', PUBLIC_API_BASE_URL: 'https://api.example.com/api/v1' };
+assert.equal(readConfig(valid).apiBase, valid.PUBLIC_API_BASE_URL);
+assert.throws(() => readConfig({ ...valid, PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_example' }));
+const serviceKey = `x.${Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url')}.x`;
+assert.throws(() => readConfig({ ...valid, PUBLIC_SUPABASE_PUBLISHABLE_KEY: serviceKey }));
+const anonKey = `x.${Buffer.from(JSON.stringify({ role: 'anon' })).toString('base64url')}.x`;
+assert.equal(readConfig({ ...valid, PUBLIC_SUPABASE_PUBLISHABLE_KEY: anonKey }).supabaseAnonKey, anonKey);
+assert.throws(() => readConfig({ ...valid, PUBLIC_API_BASE_URL: 'http://localhost:8000/api/v1' }));
+assert.throws(() => readConfig({ ...valid, PUBLIC_API_BASE_URL: 'https://api.example.com/' }));
+console.log('Frontend build configuration tests passed.');

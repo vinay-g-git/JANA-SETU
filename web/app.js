@@ -4,6 +4,10 @@ const $ = (id) => document.getElementById(id);
 let accessToken = null;
 let reportListVersion = 0;
 let reportListOffset = 0;
+let notificationVersion = 0;
+let notificationOffset = 0;
+let notificationTimer = null;
+let notificationItems = [];
 
 function message(node, text, bad = false) { node.textContent = text; node.classList.toggle("error", bad); }
 async function api(path, options = {}, privateCall = false) {
@@ -18,11 +22,19 @@ function setSession(session) {
   const previousToken = accessToken;
   accessToken = session?.access_token || null;
   $("session").textContent = session?.user?.email || "Not signed in";
+  $("signout").hidden = !session;
   $("auth-box").hidden = Boolean(session);
   $("report-form").hidden = !session;
   $("report-intro").textContent = session ? "Tell us about an issue in your neighbourhood." : "Sign in to tell us about an issue in your neighbourhood.";
   $("my-reports").hidden = !session;
+  const notificationsPanel = $("notifications-panel");
+  if (notificationsPanel) $("notifications-toggle").hidden = !session;
   if (previousToken !== accessToken) {
+    $("admin-page-link")?.remove();
+    if ($('admin-access-message')) {
+      $('admin-access-message').hidden = false;
+      $('admin-access-message').textContent = 'Sign in with an administrator account to access the dashboard.';
+    }
     reportListVersion++;
     $("my-reports-list").replaceChildren();
     $("more-my-reports").hidden = true;
@@ -30,11 +42,36 @@ function setSession(session) {
     $("admin-panel").hidden = true;
     if ($("admin-map-panel")) $("admin-map-panel").hidden = true;
     window.clearDensityMap?.();
+    notificationVersion++;
+    notificationOffset = 0;
+    notificationItems = [];
+    if (notificationsPanel) {
+      notificationsPanel.hidden = true;
+      $("notifications-toggle").setAttribute("aria-expanded", "false");
+      $("notifications-toggle").setAttribute("aria-label", "Notifications");
+      $("notifications-dot").hidden = true;
+      $("notifications-list").replaceChildren();
+      $("notifications-status").textContent = "";
+      $("more-notifications").hidden = true;
+    }
+    if (notificationTimer) clearInterval(notificationTimer);
+    notificationTimer = null;
   }
   if (session) {
     refreshAdmin().catch(() => {});
     refreshMyReports();
-    if (["report", "track"].includes(new URLSearchParams(location.search).get("view"))) {
+    if (notificationsPanel) {
+      refreshNotifications();
+      if (!notificationTimer) notificationTimer = setInterval(() => {
+        if (!document.hidden && notificationsPanel.hidden) refreshNotifications();
+      }, 30000);
+    }
+    const notificationCode = new URLSearchParams(location.search).get("notification");
+    if (document.body.dataset.page === "track" && notificationCode && /^JS-[A-Z0-9]{8}$/.test(notificationCode)) {
+      history.replaceState(null, "", location.pathname + "#track");
+      setTimeout(() => { $("code").value = notificationCode; $("track-form").requestSubmit(); }, 0);
+    }
+    if (["report", "track", "admin"].includes(new URLSearchParams(location.search).get("view"))) {
       history.replaceState(null, "", location.pathname);
     }
   }
@@ -42,9 +79,14 @@ function setSession(session) {
 supabaseClient.auth.getSession().then(({ data }) => setSession(data.session));
 supabaseClient.auth.onAuthStateChange((_event, session) => setSession(session));
 
+$("signout").addEventListener("click", async () => {
+  const { error } = await supabaseClient.auth.signOut();
+  if (error) message($("signin-result"), `Could not sign out: ${error.message}`, true);
+});
+
 $("signin").addEventListener("click", async () => {
   try {
-    const view = document.body.dataset.page === "track" ? "track" : "report";
+    const view = document.body.dataset.page === "admin" ? "admin" : document.body.dataset.page === "track" ? "track" : "report";
     const { error } = await supabaseClient.auth.signInWithOtp({ email: $("email").value, options: { emailRedirectTo: `${location.origin}/?view=${view}` } });
     if (error) throw error;
     message($("signin-result"), "Check your email for the sign-in link.");
@@ -133,6 +175,81 @@ $("report-form").addEventListener("submit", async (event) => {
 });
 const statusLabels = {submitted:"Report received", under_review:"Under review", in_progress:"Action in progress", resolved:"Resolved", rejected:"Report rejected"};
 function statusName(status) { return statusLabels[status] || status.replaceAll("_", " "); }
+async function refreshNotifications(append = false) {
+  if (!accessToken || !$('notifications-panel')) return;
+  const token = accessToken, version = ++notificationVersion;
+  const offset = append ? notificationOffset : 0;
+  const list = $('notifications-list'), more = $('more-notifications');
+  if (!append) $('notifications-status').textContent = 'Loading updates...';
+  more.disabled = true;
+  try {
+    const data = await api(`/notifications?limit=30&offset=${offset}`, {}, true);
+    if (version !== notificationVersion || token !== accessToken) return;
+    $('notifications-dot').hidden = !data.has_unread;
+    $('notifications-toggle').setAttribute('aria-label', data.has_unread ? 'Notifications, unread updates' : 'Notifications');
+    notificationItems = append ? [...notificationItems, ...data.notifications] : data.notifications;
+    notificationOffset = offset + data.notifications.length;
+    list.replaceChildren();
+    for (const item of notificationItems) {
+      const card = document.createElement('article'); card.className = 'notification-item';
+      const text = document.createElement('strong'); text.textContent = `Report ${item.code}: ${statusName(item.status)}`;
+      const date = new Date(item.at);
+      const meta = document.createElement('p'); meta.textContent = `${item.read ? 'Read' : 'Unread'} · ${Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString()}`;
+      const view = document.createElement('button'); view.type = 'button'; view.className = 'secondary'; view.textContent = 'View report';
+      view.addEventListener('click', () => {
+        if (document.body.dataset.page !== 'track') {
+          location.assign(`track.html?notification=${encodeURIComponent(item.code)}#track`);
+          return;
+        }
+        $('notifications-panel').hidden = true;
+        $('notifications-toggle').setAttribute('aria-expanded', 'false');
+        $('code').value = item.code; $('track-form').requestSubmit(); $('track').scrollIntoView({behavior: 'smooth'});
+      });
+      card.append(text, meta, view);
+      if (!item.read) {
+        const mark = document.createElement('button'); mark.type = 'button'; mark.textContent = 'Mark as read';
+        mark.addEventListener('click', async () => {
+          mark.disabled = true;
+          try {
+            await api(`/notifications/${encodeURIComponent(item.id)}/read`, {method: 'POST'}, true);
+            if (token === accessToken) await refreshNotifications();
+          } catch (error) { if (token === accessToken) $('notifications-status').textContent = error.message; }
+          finally { mark.disabled = false; }
+        });
+        card.append(mark);
+      }
+      list.append(card);
+    }
+    const unread = notificationItems.filter(item => !item.read).length;
+    $('notifications-status').textContent = notificationItems.length ? `${unread} unread among the updates shown.` : 'No status updates yet.';
+    more.hidden = !data.has_more;
+  } catch {
+    if (version === notificationVersion && token === accessToken) $('notifications-status').textContent = 'Could not load updates. Use Refresh to try again.';
+  } finally { if (version === notificationVersion) more.disabled = false; }
+}
+if ($('notifications-panel')) {
+  $('notifications-toggle').addEventListener('click', () => {
+    const panel = $('notifications-panel');
+    panel.hidden = !panel.hidden;
+    $('notifications-toggle').setAttribute('aria-expanded', String(!panel.hidden));
+    if (!panel.hidden) refreshNotifications();
+  });
+  document.addEventListener('click', event => {
+    if (!$('notifications-panel').hidden && !event.target.closest('.notification-wrap')) {
+      $('notifications-panel').hidden = true;
+      $('notifications-toggle').setAttribute('aria-expanded', 'false');
+    }
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !$('notifications-panel').hidden) {
+      $('notifications-panel').hidden = true;
+      $('notifications-toggle').setAttribute('aria-expanded', 'false');
+      $('notifications-toggle').focus();
+    }
+  });
+  $('refresh-notifications').addEventListener('click', () => refreshNotifications());
+  $('more-notifications').addEventListener('click', () => refreshNotifications(true));
+}
 async function refreshMyReports(append = false) {
   if (!accessToken) return;
   const token = accessToken;
@@ -216,7 +333,17 @@ async function refreshAdmin() {
   try {
     const [rows, departments] = await Promise.all([api("/admin/complaints", {}, true), api("/admin/departments", {}, true)]);
     if (token !== accessToken) return;
+    if (!$('admin-page-link')) {
+      const link = document.createElement('a');
+      link.id = 'admin-page-link'; link.href = 'admin.html'; link.className = 'header-cta'; link.textContent = 'Admin';
+      document.querySelector('.header-right')?.prepend(link);
+    }
+    if (document.body.dataset.page !== 'admin') return;
+    if ($('admin-access-message')) $('admin-access-message').hidden = true;
     $("admin-panel").hidden = false;
+    if (document.body.dataset.page === "admin") {
+      window.renderAdminDashboard?.({reports: rows, token, load: path => api(path, {}, true), isCurrent: current => current === accessToken});
+    }
     if ($("admin-map-panel")) {
       $("admin-map-panel").hidden = false;
       window.loadDensityMap?.(token, () => token === accessToken);
@@ -252,6 +379,7 @@ async function refreshAdmin() {
           const path = row.incident_id ? `/admin/incidents/${encodeURIComponent(row.incident_id)}/status` : `/admin/complaints/${encodeURIComponent(row.id)}/status`;
           await api(path, {method:"PATCH", body:JSON.stringify({new_status:select.value, note:note.value.trim() || null})}, true);
           await refreshAdmin();
+          refreshNotifications();
         } catch (error) { message(result, error.message, true); }
         finally { submit.disabled = false; }
       });
@@ -297,6 +425,11 @@ async function refreshAdmin() {
     loadDepartmentGroups(token, departments);
   } catch {
     if (token !== accessToken) return;
+    $('admin-page-link')?.remove();
+    if ($('admin-access-message')) {
+      $('admin-access-message').hidden = false;
+      $('admin-access-message').textContent = 'Administrator access is required, or the dashboard could not be loaded. Please check your account and connection.';
+    }
     $("admin-panel").hidden = true;
     if ($("admin-map-panel")) $("admin-map-panel").hidden = true;
     window.clearDensityMap?.();
